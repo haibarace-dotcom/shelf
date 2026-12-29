@@ -21,7 +21,7 @@
 <form id="f" hidden><label>暗証番号 <input id="c" inputmode="numeric" autocomplete="off"></label> <button>見る</button></form>
 <img id="i" alt="ME機器の棚の画像" hidden>
 <script>
-  var $ = function (x) { return document.getElementById(x); }, code = '', timer;
+  var $ = function (x) { return document.getElementById(x); }, code = '', timer, first = 1;
   try { code = localStorage.getItem('shelf') || ''; } catch (e) {}
   function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; $('i').className = bad ? 'old' : ''; }
   function next() { clearTimeout(timer); timer = setTimeout(load, 30000); }
@@ -33,6 +33,7 @@
     next();
     if (r.error === 'locked') { say('入力の間違いが続いたため、10分ほど見られません。', true); return; }
     if (r.error) { say('今の画像がありません。MEセンターへ連絡してください。', true); return; }
+    first = 0; // 開いたときの1回だけ数える
     try { localStorage.setItem('shelf', code); } catch (e) {}
     $('f').hidden = true; $('i').hidden = false; $('i').src = 'data:image/jpeg;base64,' + r.image;
     var t = new Date(r.time).toLocaleTimeString('ja-JP');
@@ -41,7 +42,7 @@
   function load() {
     if (!code) { $('f').hidden = false; return; }
     // credentials: 'omit' = 見る人のGoogleアカウントの影響を受けない
-    fetch('https://script.google.com/macros/s/AKfycbzn92wRYphXnEmJ0z5NViYpETlne8576SMM2DpWaN_T2vjU6Kci_ETyAq201Zu0DKGijw/exec', { method: 'POST', credentials: 'omit', body: JSON.stringify({ view: code }) })
+    fetch('https://script.google.com/macros/s/AKfycbzn92wRYphXnEmJ0z5NViYpETlne8576SMM2DpWaN_T2vjU6Kci_ETyAq201Zu0DKGijw/exec', { method: 'POST', credentials: 'omit', body: JSON.stringify({ view: code, open: first }) })
       .then(function (r) { return r.json(); }).then(show)
       .catch(function () { say('通信できません。しばらくお待ちください。', true); next(); });
   }
