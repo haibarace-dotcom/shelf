@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ME機器の棚</title>
+</head>
+<body>
+<style>
+  body { margin: 0; font-family: "Yu Gothic UI", "Hiragino Sans", Meiryo, sans-serif; background: #f3f5f6; color: #1c2b33; }
+  header, form { padding: 12px 16px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  input, button { font-size: 1.1rem; padding: 10px; }
+  img { width: 100%; max-height: 80vh; object-fit: contain; }
+  .bad { color: #b00020; font-weight: bold; }
+  .old { opacity: .3; }
+  [hidden] { display: none; }
+</style>
+<header><h1>ME機器の棚</h1><div id="msg" role="status"></div></header>
+<form id="f" hidden><label>暗証番号 <input id="c" inputmode="numeric" autocomplete="off"></label> <button>見る</button></form>
+<img id="i" alt="ME機器の棚の画像" hidden>
+<script>
+  var $ = function (x) { return document.getElementById(x); }, code = '', timer;
+  try { code = localStorage.getItem('shelf') || ''; } catch (e) {}
+  function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; $('i').className = bad ? 'old' : ''; }
+  function next() { clearTimeout(timer); timer = setTimeout(load, 30000); }
+  function show(r) {
+    if (r.error === 'code') {
+      code = ''; try { localStorage.removeItem('shelf'); } catch (e) {}
+      $('f').hidden = false; $('i').hidden = true; say('暗証番号が違います。', true); return;
+    }
+    next();
+    if (r.error === 'locked') { say('入力の間違いが続いたため、10分ほど見られません。', true); return; }
+    if (r.error) { say('今の画像がありません。MEセンターへ連絡してください。', true); return; }
+    try { localStorage.setItem('shelf', code); } catch (e) {}
+    $('f').hidden = true; $('i').hidden = false; $('i').src = 'data:image/jpeg;base64,' + r.image;
+    var t = new Date(r.time).toLocaleTimeString('ja-JP');
+    if (r.age > 180000) say('画像が古くなっています（' + t + '）。', true); else say(t + ' の画像（自動更新）');
+  }
+  function load() {
+    if (!code) { $('f').hidden = false; return; }
+    // credentials: 'omit' = 見る人のGoogleアカウントの影響を受けない
+    fetch('https://script.google.com/macros/s/AKfycbzn92wRYphXnEmJ0z5NViYpETlne8576SMM2DpWaN_T2vjU6Kci_ETyAq201Zu0DKGijw/exec', { method: 'POST', credentials: 'omit', body: JSON.stringify({ view: code }) })
+      .then(function (r) { return r.json(); }).then(show)
+      .catch(function () { say('通信できません。しばらくお待ちください。', true); next(); });
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); code = $('c').value.trim(); say('読み込んでいます…'); load(); };
+  load();
+</script>
+</body>
+</html>
