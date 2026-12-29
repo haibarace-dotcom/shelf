@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>棚カメラ 管理画面</title>
+<style>
+  :root { color-scheme: light; --ink: #0b0b0b; --sub: #52514e; --line: #e1e0d9; --bar: #2a78d6; --page: #f4f4f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-family: "Yu Gothic UI", Meiryo, sans-serif; font-size: 15px; line-height: 1.5; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+  .top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; margin-top: 24px; }
+  @media (max-width: 800px) { .top, .pair { grid-template-columns: minmax(0, 1fr); } }
+  img { width: 100%; display: block; border-radius: 4px; background: #ddd; }
+  img.old { opacity: .35; }
+  .sub { color: var(--sub); font-size: 13px; margin: 8px 0 0; }
+  dl { margin: 0; }
+  dl > div { display: grid; grid-template-columns: 7em 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--sub); } dd { margin: 0; overflow-wrap: anywhere; }
+  .ok::before { content: "✓ "; color: #006300; font-weight: bold; }
+  .ng { font-weight: bold; } .ng::before { content: "⚠ "; color: #d03b3b; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; }
+  select, input, button { font: inherit; padding: 6px 10px; border: 1px solid #a5a49d; border-radius: 6px; background: #fff; color: var(--ink); }
+  button { cursor: pointer; } button:hover { background: #f0efeb; }
+  :focus-visible { outline: 3px solid #0b0b0b; outline-offset: 2px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stats span { display: block; color: var(--sub); font-size: 13px; } .stats b { font-size: 26px; font-weight: 600; }
+  .chart { position: relative; padding-left: 36px; }
+  .plot { position: relative; height: 180px; border-bottom: 1px solid #a5a49d; display: flex; }
+  .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+  .grid i { position: absolute; right: 100%; margin-right: 8px; top: -.75em; font-style: normal; font-size: 12px; color: var(--sub); }
+  .col { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+  .col:hover, .col:focus { background: rgba(0,0,0,.05); outline: none; }
+  .col div { width: 100%; max-width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .labels { display: flex; height: 22px; }
+  .labels span { flex: 1 1 0; min-width: 0; position: relative; }
+  .labels em { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 12px; color: var(--sub); white-space: nowrap; top: 3px; }
+  #tip { position: fixed; pointer-events: none; background: #0b0b0b; color: #fff; padding: 5px 9px; border-radius: 5px; font-size: 13px; z-index: 9; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: right; white-space: nowrap; } th { background: #f4f4f1; }
+  td.z { color: #8b8a84; }
+  summary { cursor: pointer; margin-top: 20px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 13px/1.6 Consolas, "Yu Gothic UI", monospace; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>棚カメラ 管理画面</h1>
+  <div class="top">
+    <section><h2>今の画像</h2><img id="shot" alt="棚の現在の画像"><p class="sub" id="shotTime"></p></section>
+    <section><h2>動作の状態</h2>
+      <dl>
+        <div><dt>撮影</dt><dd id="sCam">確認中</dd></div>
+        <div><dt>送信</dt><dd id="sSend">確認中</dd></div>
+        <div><dt>回数の取り込み</dt><dd id="sCount">確認中</dd></div>
+        <div><dt>PCのメモリ</dt><dd id="sMem">確認中</dd></div>
+        <div><dt>閲覧用URL</dt><dd><a href="https://haibarace-dotcom.github.io/shelf/" target="_blank" rel="noopener">haibarace-dotcom.github.io/shelf</a></dd></div>
+      </dl>
+    </section>
+  </div>
+  <section>
+    <h2>見られた回数</h2>
+    <div class="filters">
+      <label>期間 <select id="period"><option value="today">今日</option><option value="7">直近7日</option><option value="30" selected>直近30日</option><option value="month">今月</option><option value="prev">先月</option><option value="all">全期間</option><option value="custom">日付を指定</option></select></label>
+      <span id="custom" hidden><input type="date" id="from" aria-label="開始日"> ～ <input type="date" id="to" aria-label="終了日"></span>
+      <label>まとめ方 <select id="unit"><option value="day">日ごと</option><option value="week">週ごと</option><option value="month">月ごと</option></select></label>
+      <button id="csv" type="button">CSVで保存</button>
+    </div>
+    <div class="stats">
+      <div><span>合計</span><b id="kSum">–</b></div><div><span>1日の平均</span><b id="kAvg">–</b></div>
+      <div><span>最も多い時間帯</span><b id="kHour">–</b></div><div><span>最も多い日</span><b id="kDay">–</b></div>
+    </div>
+    <h3 id="tMain"></h3><div class="chart" id="cMain"></div>
+    <div class="pair"><div><h3>時間帯ごとの合計</h3><div class="chart" id="cHour"></div></div><div><h3>曜日ごとの合計</h3><div class="chart" id="cWeek"></div></div></div>
+    <details><summary>表で見る</summary><div class="scroll" id="table"></div></details>
+    <p class="sub">ページを開いて画像が表示された回数です。人数ではありません。自動更新は数えません。2026年12月29日9時台の試験1回は除いています。</p>
+  </section>
+  <section><h2>最近の記録</h2><pre id="log">確認中</pre></section>
+</main>
+<div id="tip" hidden></div>
+<script>
+const $ = id => document.getElementById(id), START = '2026-12-29', WD = ['月','火','水','木','金','土','日'];
+const pad = n => String(n).padStart(2, '0'), iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const plus = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+const wd = s => (day(s).getDay() + 6) % 7, md = s => +s.slice(5, 7) + '/' + +s.slice(8, 10), sum = a => a.reduce((x, y) => x + y, 0);
+const fmt = n => n.toLocaleString('ja-JP');
+let counts = {}, rows = [];
+
+function setCounts(raw) {
+  counts = {};
+  for (const k in raw) if (/^\d{4}-\d\d-\d\d$/.test(k)) counts[k] = JSON.parse(raw[k]).map(Number);
+  if (counts[START]) counts[START][9] = Math.max(0, counts[START][9] - 1); // 導入時の試験1回を除く
+  render();
+}
+function range() {
+  const t = iso(new Date()), p = $('period').value, m = t.slice(0, 8) + '01';
+  if (p === 'today') return [t, t];
+  if (p === 'month') return [m, t];
+  if (p === 'prev') { const e = plus(m, -1); return [e.slice(0, 8) + '01', e]; }
+  if (p === 'all') return [START, t];
+  if (p === 'custom') return [$('from').value || START, $('to').value || t];
+  return [plus(t, 1 - p), t];
+}
+function chart(el, items) {
+  const max = Math.max(...items.map(i => i.n), 0), pow = 10 ** Math.floor(Math.log10(Math.max(max, 1)));
+  let step = [1, 2, 5, 10].map(x => x * pow / 5).find(x => x >= 1 && Number.isInteger(x) && x * 4 >= max) || 2 * pow;
+  while (step * 4 < max) step *= 2;
+  const top = Math.max(step * Math.ceil(max / step), step), every = Math.ceil(items.length / Math.max(1, Math.floor((el.clientWidth - 36) / 46)));
+  el.replaceChildren();
+  const plot = document.createElement('div'), labels = document.createElement('div');
+  plot.className = 'plot'; labels.className = 'labels';
+  for (let v = 0; v <= top; v += step) { const g = document.createElement('div'), i = document.createElement('i'); g.className = 'grid'; g.style.bottom = v / top * 100 + '%'; i.textContent = fmt(v); g.append(i); plot.append(g); }
+  items.forEach((it, x) => {
+    const c = document.createElement('div'), b = document.createElement('div'), s = document.createElement('span'), text = it.full + '：' + fmt(it.n) + '回';
+    c.className = 'col'; c.tabIndex = 0; c.setAttribute('role', 'img'); c.setAttribute('aria-label', text);
+    b.style.height = it.n / top * 100 + '%'; c.append(b); plot.append(c);
+    const show = () => { const r = c.getBoundingClientRect(), t = $('tip'); t.textContent = text; t.hidden = false; t.style.left = Math.max(4, Math.min(innerWidth - t.offsetWidth - 4, r.left + r.width / 2 - t.offsetWidth / 2)) + 'px'; t.style.top = Math.max(4, r.bottom - r.height * it.n / top - 36) + 'px'; };
+    const hide = () => $('tip').hidden = true;
+    c.onmouseenter = show; c.onfocus = show; c.onmouseleave = hide; c.onblur = hide;
+    if (x % every === 0) { const e = document.createElement('em'); e.textContent = it.label; s.append(e); }
+    labels.append(s);
+  });
+  el.append(plot, labels);
+}
+function render() {
+  const today = iso(new Date());
+  let [a, b] = range(); if (a < START) a = START; if (b > today) b = today;
+  rows = []; for (let d = a; d <= b; d = plus(d, 1)) rows.push({ d, h: counts[d] || Array(24).fill(0) });
+  rows.forEach(r => r.n = sum(r.h));
+  const total = sum(rows.map(r => r.n)), hours = Array.from({ length: 24 }, (_, i) => sum(rows.map(r => r.h[i]))), weeks = WD.map((_, i) => sum(rows.filter(r => wd(r.d) === i).map(r => r.n)));
+  $('kSum').textContent = fmt(total) + '回';
+  $('kAvg').textContent = rows.length ? (total / rows.length).toFixed(1) + '回' : '–';
+  const hm = Math.max(...hours), best = rows.reduce((x, r) => !x || r.n > x.n ? r : x, null);
+  $('kHour').textContent = total ? hours.indexOf(hm) + '時台' : '–';
+  $('kDay').textContent = total ? md(best.d) + '（' + WD[wd(best.d)] + '）' : '–';
+  const u = $('unit').value, g = new Map();
+  rows.forEach(r => { const k = u === 'day' ? r.d : u === 'week' ? plus(r.d, -wd(r.d)) : r.d.slice(0, 7); g.set(k, (g.get(k) || 0) + r.n); });
+  $('tMain').textContent = { day: '日ごと', week: '週ごと（月曜始まり）', month: '月ごと' }[u] + 'の回数' + (rows.length ? '　' + a.replaceAll('-', '/') + '～' + b.replaceAll('-', '/') : '　この期間の記録はありません');
+  chart($('cMain'), [...g].map(([k, n]) => ({ n, label: u === 'month' ? +k.slice(5) + '月' : md(k), full: u === 'month' ? k.replace('-', '年') + '月' : u === 'week' ? md(k) + 'の週' : k.replaceAll('-', '/') + '（' + WD[wd(k)] + '）' })));
+  chart($('cHour'), hours.map((n, i) => ({ n, label: i + '時', full: i + '時台' })));
+  chart($('cWeek'), weeks.map((n, i) => ({ n, label: WD[i], full: WD[i] + '曜日' })));
+  $('table').innerHTML = '<table><tr><th>日付</th><th>曜日</th><th>合計</th>' + hours.map((_, i) => '<th>' + i + '時</th>').join('') + '</tr>' +
+    [...rows].reverse().map(r => '<tr><th>' + r.d + '</th><td>' + WD[wd(r.d)] + '</td><td><b>' + r.n + '</b></td>' + r.h.map(n => '<td class="' + (n ? '' : 'z') + '">' + n + '</td>').join('') + '</tr>').join('') + '</table>';
+}
+function csvText() {
+  return '\ufeff' + [['日付', '曜日', '合計', ...Array.from({ length: 24 }, (_, i) => i + '時')], ...rows.map(r => [r.d, WD[wd(r.d)], r.n, ...r.h])].map(r => r.join(',')).join('\r\n') + '\r\n';
+}
+$('csv').onclick = () => {
+  if (!rows.length) return;
+  const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([csvText()], { type: 'text/csv' }));
+  l.download = '棚カメラ回数_' + rows[0].d + '_' + rows[rows.length - 1].d + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000);
+};
+['period', 'unit', 'from', 'to'].forEach(i => $(i).onchange = () => { $('custom').hidden = $('period').value !== 'custom'; render(); });
+let rt; onresize = () => { clearTimeout(rt); rt = setTimeout(render, 200); };
+
+const get = u => fetch(u + '?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => { if (!r.ok) throw new Error(r.status); return r; });
+const state = (id, ok, text) => { $(id).className = ok ? 'ok' : 'ng'; $(id).textContent = text; };
+const when = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+let blob;
+async function shot() {
+  try {
+    const r = await get('shelf.jpg'), t = new Date(r.headers.get('Last-Modified')), ok = Date.now() - t < 60000, b = await r.blob();
+    if (b.size) { const n = URL.createObjectURL(b); $('shot').src = n; if (blob) URL.revokeObjectURL(blob); blob = n; }
+    $('shot').className = ok ? '' : 'old'; $('shotTime').textContent = when(t) + ' に撮影';
+    state('sCam', ok, ok ? '動いています' : '止まっています（最後の撮影 ' + when(t) + '）');
+  } catch (e) { state('sCam', false, '画像を読み込めません'); }
+  setTimeout(shot, 10000);
+}
+function setStatus(s) {
+  const alive = Date.now() - new Date(s.checked) < 240000, sent = s.sent && Date.now() - new Date(s.sent) < 240000;
+  state('sSend', alive && sent, alive && sent ? '動いています（' + when(s.sent) + '）' : '止まっています' + (s.sent ? '（最後の送信 ' + when(s.sent) + '）' : ''));
+  const c = s.counted && Date.now() - new Date(s.counted) < 900000;
+  state('sCount', c, s.counted ? when(s.counted) + ' に取り込み' : 'まだ取り込めていません');
+  state('sMem', s.freeMB >= 500, '空き ' + (s.freeMB / 1024).toFixed(1) + 'GB ／ ' + (s.totalMB / 1024).toFixed(1) + 'GB' + (s.freeMB < 500 ? '。使わないソフトを閉じてください' : ''));
+  $('log').textContent = s.log && s.log.length ? s.log.join('\n') : '記録はありません。';
+}
+async function info() {
+  try { setStatus(await (await get('status.json')).json()); } catch (e) { state('sSend', false, '状態を読み込めません'); }
+  try { setCounts(await (await get('count.json')).json()); } catch (e) { state('sCount', false, '回数を読み込めません'); }
+  setTimeout(info, 60000);
+}
+// ポータル内：鍵は「管理」画面を開いた管理者にだけ渡される。このファイルには鍵を書かない。
+const LOCAL = location.hostname === '127.0.0.1';
+let KEY = location.hash.slice(1);
+if (!LOCAL) history.replaceState(null, '', location.pathname);
+async function remote() {
+  try {
+    const r = await fetch('https://script.google.com/macros/s/AKfycbzn92wRYphXnEmJ0z5NViYpETlne8576SMM2DpWaN_T2vjU6Kci_ETyAq201Zu0DKGijw/exec', { method: 'POST', credentials: 'omit', body: JSON.stringify({ admin: KEY }), signal: AbortSignal.timeout(30000) });
+    const j = JSON.parse(await r.text()), ok = j.time && j.now - j.time < 240000, s = j.status || {};
+    if (j.image) $('shot').src = 'data:image/jpeg;base64,' + j.image;
+    $('shot').className = ok ? '' : 'old';
+    $('shotTime').textContent = j.time ? when(j.time) + ' に送信' : '今の画像はありません';
+    setStatus(Object.assign({ log: [] }, s, { sent: j.time || s.sent, counted: j.now }));
+    if (!j.status) state('sMem', false, 'まだ届いていません');
+    state('sCam', ok, ok ? '動いています' : '止まっています。棚カメラのPCを確認してください');
+    setCounts(j.counts);
+  } catch (e) { state('sSend', false, '通信できません。1分後にもう一度読み込みます'); }
+  setTimeout(remote, 60000);
+}
+if (LOCAL) { render(); shot(); info(); }
+else if (KEY) {
+  document.querySelector('h1').hidden = true; render(); remote();
+  new ResizeObserver(() => parent.postMessage({ shelfHeight: document.querySelector('main').offsetHeight }, '*')).observe(document.querySelector('main'));
+} else document.querySelector('main').textContent = 'この画面は、臨床工学科ポータルの「管理」から開いてください。';
+</script>
+</body>
+</html>
